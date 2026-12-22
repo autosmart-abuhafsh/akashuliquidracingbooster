@@ -42,9 +42,12 @@ export interface AppsScriptConfig {
   autoSyncOnAgent: boolean;
 }
 
+export const DEFAULT_APPS_SCRIPT_WEB_APP_URL =
+  'https://script.google.com/macros/s/AKfycbyuTOp4Th7Iz7NIitIMF_Bschlqi2Dem7pIyRzZUes-4ryaiOT_vEljmcMQJImeCb-XjA/exec';
+
 export const DEFAULT_APPS_SCRIPT_CONFIG: AppsScriptConfig = {
-  webAppUrl: '',
-  spreadsheetName: 'AKASHU_Database_Orders',
+  webAppUrl: DEFAULT_APPS_SCRIPT_WEB_APP_URL,
+  spreadsheetName: 'AKASHU Liquid Racing Booster Database',
   autoSyncOnOrder: true,
   autoSyncOnAgent: true,
 };
@@ -94,9 +97,20 @@ export interface SendPayloadResult {
   message: string;
 }
 
+export type AppsScriptPostAction =
+  | 'create_order'
+  | 'create_agent'
+  | 'update_order_status'
+  | 'update_agent_status'
+  | 'delete_order'
+  | 'delete_agent'
+  | 'sync_products'
+  | 'sync_settings'
+  | 'ping';
+
 export async function postToAppsScript(
   webAppUrl: string,
-  action: 'create_order' | 'create_agent' | 'sync_products' | 'sync_settings' | 'ping',
+  action: AppsScriptPostAction,
   payload: Record<string, unknown>,
 ): Promise<SendPayloadResult> {
   const url = webAppUrl.trim();
@@ -173,6 +187,208 @@ export async function postToAppsScript(
         message: 'Gagal menghubungi URL Google Apps Script. Periksa koneksi internet dan izin deployment.',
       };
     }
+  }
+}
+
+const VALID_ORDER_STATUSES: ReadonlySet<OrderRecord['status']> = new Set([
+  'Baru',
+  'Diproses',
+  'Dikirim',
+  'Selesai',
+  'Batal',
+]);
+
+const VALID_AGENT_STATUSES: ReadonlySet<AgentRecord['status']> = new Set([
+  'Baru',
+  'Dihubungi',
+  'Disetujui',
+  'Ditolak',
+]);
+
+export function parseSheetOrderRows(rows: unknown): OrderRecord[] {
+  if (!Array.isArray(rows)) return [];
+  const result: OrderRecord[] = [];
+  for (const raw of rows) {
+    if (!Array.isArray(raw) || raw.length < 10) continue;
+    const id = String(raw[0] ?? '').trim();
+    if (!id) continue;
+    const rawStatus = String(raw[14] ?? 'Baru').trim() as OrderRecord['status'];
+    const status: OrderRecord['status'] = VALID_ORDER_STATUSES.has(rawStatus)
+      ? rawStatus
+      : 'Baru';
+    result.push({
+      id,
+      createdAt: String(raw[1] ?? new Date().toISOString()).trim() || new Date().toISOString(),
+      productId: String(raw[2] ?? '').trim(),
+      productName: String(raw[3] ?? '').trim(),
+      unitPrice: Number(raw[4]) || 0,
+      quantity: Math.max(1, Number(raw[5]) || 1),
+      subtotal: Number(raw[6]) || 0,
+      promoCode: String(raw[7] ?? '').trim(),
+      customerName: String(raw[8] ?? '').trim(),
+      customerWhatsapp: String(raw[9] ?? '').trim(),
+      customerCity: String(raw[10] ?? '').trim(),
+      customerAddress: String(raw[11] ?? '').trim(),
+      paymentMethod: String(raw[12] ?? 'Transfer / Konfirmasi WA').trim(),
+      notes: String(raw[13] ?? '').trim(),
+      status,
+      sheetSyncStatus: 'synced',
+      sheetSyncNote: 'Tersinkron dari Google Sheets.',
+    });
+  }
+  return result;
+}
+
+export function parseSheetAgentRows(rows: unknown): AgentRecord[] {
+  if (!Array.isArray(rows)) return [];
+  const result: AgentRecord[] = [];
+  for (const raw of rows) {
+    if (!Array.isArray(raw) || raw.length < 5) continue;
+    const id = String(raw[0] ?? '').trim();
+    if (!id) continue;
+    const rawStatus = String(raw[8] ?? 'Baru').trim() as AgentRecord['status'];
+    const status: AgentRecord['status'] = VALID_AGENT_STATUSES.has(rawStatus)
+      ? rawStatus
+      : 'Baru';
+    result.push({
+      id,
+      createdAt: String(raw[1] ?? new Date().toISOString()).trim() || new Date().toISOString(),
+      fullName: String(raw[2] ?? '').trim(),
+      whatsapp: String(raw[3] ?? '').trim(),
+      city: String(raw[4] ?? '').trim(),
+      province: String(raw[5] ?? '').trim(),
+      occupation: String(raw[6] ?? '').trim(),
+      notes: String(raw[7] ?? '').trim(),
+      status,
+      sheetSyncStatus: 'synced',
+      sheetSyncNote: 'Tersinkron dari Google Sheets.',
+    });
+  }
+  return result;
+}
+
+export function mergeRecordsById<
+  T extends { id: string; createdAt: string; sheetSyncStatus: 'synced' | 'queued' | 'error' },
+>(remote: T[], local: T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const item of remote) {
+    byId.set(item.id, item);
+  }
+  // Keep unsynced local drafts so they never vanish before upload completes
+  for (const item of local) {
+    if (!byId.has(item.id) && item.sheetSyncStatus !== 'synced') {
+      byId.set(item.id, item);
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const ta = Date.parse(a.createdAt) || 0;
+    const tb = Date.parse(b.createdAt) || 0;
+    return tb - ta;
+  });
+}
+
+export interface SheetFetchResult {
+  ok: boolean;
+  spreadsheetName?: string;
+  orders: OrderRecord[];
+  agents: AgentRecord[];
+  settingsPatch?: Record<string, string>;
+  message: string;
+  fetchedAt: string;
+}
+
+export async function fetchFromAppsScript(webAppUrl: string): Promise<SheetFetchResult> {
+  const url = webAppUrl.trim();
+  const fetchedAt = new Date().toISOString();
+  if (!url || !isValidAppsScriptUrl(url)) {
+    return {
+      ok: false,
+      orders: [],
+      agents: [],
+      message: 'URL Apps Script belum valid.',
+      fetchedAt,
+    };
+  }
+
+  const sep = url.includes('?') ? '&' : '?';
+  try {
+    const [statusRes, ordersRes, agentsRes] = await Promise.all([
+      fetch(`${url}${sep}action=status&_t=${Date.now()}`, { redirect: 'follow' }),
+      fetch(`${url}${sep}action=orders&_t=${Date.now()}`, { redirect: 'follow' }),
+      fetch(`${url}${sep}action=agents&_t=${Date.now()}`, { redirect: 'follow' }),
+    ]);
+
+    if (!ordersRes.ok || !agentsRes.ok) {
+      return {
+        ok: false,
+        orders: [],
+        agents: [],
+        message: 'Server Google Sheets tidak merespons dengan benar.',
+        fetchedAt,
+      };
+    }
+
+    const [statusJson, ordersJson, agentsJson] = await Promise.all([
+      statusRes.ok ? (statusRes.json() as Promise<{ ok?: boolean; spreadsheetName?: string }>) : Promise.resolve({}),
+      ordersRes.json() as Promise<{ ok?: boolean; data?: unknown; message?: string }>,
+      agentsRes.json() as Promise<{ ok?: boolean; data?: unknown; message?: string }>,
+    ]);
+
+    if (ordersJson.ok === false || agentsJson.ok === false) {
+      return {
+        ok: false,
+        orders: [],
+        agents: [],
+        message: ordersJson.message || agentsJson.message || 'Gagal membaca data Google Sheets.',
+        fetchedAt,
+      };
+    }
+
+    // Optionally read remote settings if updated code.gs supports it
+    let settingsPatch: Record<string, string> | undefined;
+    try {
+      const setRes = await fetch(`${url}${sep}action=settings&_t=${Date.now()}`, { redirect: 'follow' });
+      if (setRes.ok) {
+        const setJson = (await setRes.json()) as { ok?: boolean; data?: unknown };
+        if (setJson.ok && Array.isArray(setJson.data)) {
+          const map: Record<string, string> = {};
+          for (const row of setJson.data) {
+            if (Array.isArray(row) && row.length >= 2) {
+              const k = String(row[0] ?? '').trim();
+              const v = String(row[1] ?? '').trim();
+              if (k) map[k] = v;
+            }
+          }
+          if (Object.keys(map).length > 0) settingsPatch = map;
+        }
+      }
+    } catch {
+      // Ignore if older code.gs does not expose ?action=settings yet
+    }
+
+    const orders = parseSheetOrderRows(ordersJson.data);
+    const agents = parseSheetAgentRows(agentsJson.data);
+
+    return {
+      ok: true,
+      spreadsheetName:
+        'spreadsheetName' in statusJson && typeof statusJson.spreadsheetName === 'string'
+          ? statusJson.spreadsheetName
+          : undefined,
+      orders,
+      agents,
+      settingsPatch,
+      message: `Tersinkron (${orders.length} pesanan, ${agents.length} agen).`,
+      fetchedAt,
+    };
+  } catch {
+    return {
+      ok: false,
+      orders: [],
+      agents: [],
+      message: 'Gagal menarik data real-time dari Google Sheets.',
+      fetchedAt,
+    };
   }
 }
 
@@ -432,6 +648,22 @@ function doGet(e) {
       return jsonResponse_({ ok: true, count: aRows.length, data: aRows });
     }
 
+    if (action === 'products') {
+      var pSheet = ss.getSheetByName('Products');
+      var pRows = pSheet && pSheet.getLastRow() > 1
+        ? pSheet.getRange(2, 1, pSheet.getLastRow() - 1, 9).getValues()
+        : [];
+      return jsonResponse_({ ok: true, count: pRows.length, data: pRows });
+    }
+
+    if (action === 'settings') {
+      var sSheet = ss.getSheetByName('Settings');
+      var sRows = sSheet && sSheet.getLastRow() > 1
+        ? sSheet.getRange(2, 1, sSheet.getLastRow() - 1, 3).getValues()
+        : [];
+      return jsonResponse_({ ok: true, count: sRows.length, data: sRows });
+    }
+
     return jsonResponse_({ ok: false, message: 'Action GET tidak dikenali.' });
   } catch (err) {
     return jsonResponse_({ ok: false, message: 'Error server: ' + err.message });
@@ -571,6 +803,66 @@ function doPost(e) {
       }
       writeLog_(ss, 'SYNC_SETTINGS', 'OK', 'Pengaturan website diperbarui.');
       return jsonResponse_({ ok: true, message: 'Pengaturan situs berhasil disinkronkan ke Google Sheets!' });
+    }
+
+    if (action === 'update_order_status') {
+      var oUpSheet = ss.getSheetByName('Orders');
+      if (oUpSheet && oUpSheet.getLastRow() > 1) {
+        var oIds = oUpSheet.getRange(2, 1, oUpSheet.getLastRow() - 1, 1).getValues();
+        for (var i = 0; i < oIds.length; i++) {
+          if (String(oIds[i][0]) === String(payload.id)) {
+            oUpSheet.getRange(i + 2, 15).setValue(safeCell_(payload.status || 'Baru'));
+            writeLog_(ss, 'UPDATE_ORDER', 'OK', payload.id + ' -> ' + payload.status);
+            return jsonResponse_({ ok: true, message: 'Status pesanan diperbarui.' });
+          }
+        }
+      }
+      return jsonResponse_({ ok: false, message: 'Pesanan tidak ditemukan.' });
+    }
+
+    if (action === 'update_agent_status') {
+      var aUpSheet = ss.getSheetByName('Agents');
+      if (aUpSheet && aUpSheet.getLastRow() > 1) {
+        var aIds = aUpSheet.getRange(2, 1, aUpSheet.getLastRow() - 1, 1).getValues();
+        for (var j = 0; j < aIds.length; j++) {
+          if (String(aIds[j][0]) === String(payload.id)) {
+            aUpSheet.getRange(j + 2, 9).setValue(safeCell_(payload.status || 'Baru'));
+            writeLog_(ss, 'UPDATE_AGENT', 'OK', payload.id + ' -> ' + payload.status);
+            return jsonResponse_({ ok: true, message: 'Status agen diperbarui.' });
+          }
+        }
+      }
+      return jsonResponse_({ ok: false, message: 'Data agen tidak ditemukan.' });
+    }
+
+    if (action === 'delete_order') {
+      var oDelSheet = ss.getSheetByName('Orders');
+      if (oDelSheet && oDelSheet.getLastRow() > 1) {
+        var odIds = oDelSheet.getRange(2, 1, oDelSheet.getLastRow() - 1, 1).getValues();
+        for (var k = odIds.length - 1; k >= 0; k--) {
+          if (String(odIds[k][0]) === String(payload.id)) {
+            oDelSheet.deleteRow(k + 2);
+            writeLog_(ss, 'DELETE_ORDER', 'OK', String(payload.id));
+            return jsonResponse_({ ok: true, message: 'Pesanan dihapus.' });
+          }
+        }
+      }
+      return jsonResponse_({ ok: false, message: 'Pesanan tidak ditemukan.' });
+    }
+
+    if (action === 'delete_agent') {
+      var aDelSheet = ss.getSheetByName('Agents');
+      if (aDelSheet && aDelSheet.getLastRow() > 1) {
+        var adIds = aDelSheet.getRange(2, 1, aDelSheet.getLastRow() - 1, 1).getValues();
+        for (var m = adIds.length - 1; m >= 0; m--) {
+          if (String(adIds[m][0]) === String(payload.id)) {
+            aDelSheet.deleteRow(m + 2);
+            writeLog_(ss, 'DELETE_AGENT', 'OK', String(payload.id));
+            return jsonResponse_({ ok: true, message: 'Data agen dihapus.' });
+          }
+        }
+      }
+      return jsonResponse_({ ok: false, message: 'Data agen tidak ditemukan.' });
     }
 
     return jsonResponse_({ ok: false, message: 'Action POST tidak dikenali: ' + action });

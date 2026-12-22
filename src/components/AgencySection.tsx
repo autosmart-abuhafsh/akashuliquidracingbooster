@@ -8,6 +8,7 @@ import {
   type AgentFormData,
   type AgentFormErrors,
 } from '../utils/akashu';
+import { Reveal } from './Reveal';
 import { WhatsAppIcon } from './WhatsAppIcon';
 
 const INITIAL_FORM: AgentFormData = {
@@ -94,12 +95,12 @@ export function AgencySection() {
   return (
     <section
       id="keagenan"
-      className="scroll-mt-20 border-t border-slate-200 bg-white py-16 lg:py-24 dark:border-slate-800 dark:bg-[#091224]"
+      className="scroll-mt-20 overflow-x-clip border-t border-slate-200 bg-white py-16 lg:py-24 dark:border-slate-800 dark:bg-[#091224]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-12 lg:grid-cols-12 lg:items-start">
           {/* Left: Partnership Proposition */}
-          <div className="min-w-0 lg:col-span-5">
+          <Reveal variant="left" className="min-w-0 lg:col-span-5">
             <p className="text-sm font-semibold text-[#D9272E] dark:text-[#F87171]">
               {t.agency.eyebrow}
             </p>
@@ -142,13 +143,15 @@ export function AgencySection() {
                 <span>{t.agency.ctaAsk}</span>
               </a>
             </div>
-          </div>
+          </Reveal>
 
           {/* Right: Registration Form */}
-          <div
-            id="daftar-agen"
+          <Reveal
+            variant="right"
+            delay={120}
             className="min-w-0 scroll-mt-24 rounded-2xl border border-slate-200 bg-[#F3F5F8] p-5 sm:p-8 lg:col-span-7 dark:border-slate-700/80 dark:bg-[#0F1E3A]"
           >
+            <div id="daftar-agen" className="scroll-mt-24">
             <h3 className="font-display text-2xl font-bold text-[#102A56] dark:text-white">
               {t.agency.formTitle}
             </h3>
@@ -379,7 +382,8 @@ export function AgencySection() {
                 </div>
               </form>
             )}
-          </div>
+            </div>
+          </Reveal>
         </div>
       </div>
     </section>

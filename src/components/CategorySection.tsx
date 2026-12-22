@@ -2,6 +2,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import type { FuelCategory } from '../data/products';
 import { resolveAssetPath } from '../utils/assets';
+import { Reveal } from './Reveal';
 
 interface CategorySectionProps {
   onSelectCategory: (category: FuelCategory) => void;
@@ -13,9 +14,9 @@ export function CategorySection({ onSelectCategory }: CategorySectionProps) {
   const dieselCount = products.filter((p) => p.category === 'diesel').length;
 
   return (
-    <section className="border-t border-slate-200 bg-[#F3F5F8] py-16 lg:py-20 dark:border-slate-800 dark:bg-[#0D1A33]">
+    <section className="overflow-x-clip border-t border-slate-200 bg-[#F3F5F8] py-16 lg:py-20 dark:border-slate-800 dark:bg-[#0D1A33]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
+        <Reveal variant="up" className="max-w-2xl">
           <p className="text-sm font-semibold text-[#1769AA] dark:text-sky-400">
             {t.category.eyebrow}
           </p>
@@ -25,11 +26,12 @@ export function CategorySection({ onSelectCategory }: CategorySectionProps) {
           <p className="mt-3 text-base text-slate-600 dark:text-slate-300">
             {t.category.subtitle}
           </p>
-        </div>
+        </Reveal>
 
         <div className="mt-10 grid gap-6 lg:grid-cols-2">
           {/* Gasoline / Bensin */}
-          <article className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700/80 dark:bg-[#0F1E3A]">
+          <Reveal variant="left" delay={80} className="h-full">
+          <article className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow duration-300 hover:shadow-md dark:border-slate-700/80 dark:bg-[#0F1E3A]">
             <div className="grid flex-1 gap-6 p-6 sm:grid-cols-12 sm:p-8">
               <div className="flex min-w-0 flex-col justify-between sm:col-span-7">
                 <div>
@@ -84,9 +86,11 @@ export function CategorySection({ onSelectCategory }: CategorySectionProps) {
               </div>
             </div>
           </article>
+          </Reveal>
 
           {/* Diesel / Bio Solar */}
-          <article className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700/80 dark:bg-[#0F1E3A]">
+          <Reveal variant="right" delay={160} className="h-full">
+          <article className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow duration-300 hover:shadow-md dark:border-slate-700/80 dark:bg-[#0F1E3A]">
             <div className="grid flex-1 gap-6 p-6 sm:grid-cols-12 sm:p-8">
               <div className="flex min-w-0 flex-col justify-between sm:col-span-7">
                 <div>
@@ -141,6 +145,7 @@ export function CategorySection({ onSelectCategory }: CategorySectionProps) {
               </div>
             </div>
           </article>
+          </Reveal>
         </div>
       </div>
     </section>

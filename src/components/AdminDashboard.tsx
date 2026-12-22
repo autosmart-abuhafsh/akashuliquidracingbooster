@@ -81,6 +81,9 @@ export function AdminDashboard() {
     deleteAgent,
     appsScriptConfig,
     updateAppsScriptConfig,
+    syncFromSheet,
+    isSyncingSheet,
+    lastSheetSyncAt,
     credHashes,
     updateCredHashes,
     resetCredHashes,
@@ -130,10 +133,19 @@ export function AdminDashboard() {
     closeAdminDashboard();
   };
 
+  const handleManualSync = async () => {
+    const res = await syncFromSheet();
+    notify(res.message, res.ok ? 'ok' : 'err');
+  };
+
   const handleSaveSiteConfig = (e: React.FormEvent) => {
     e.preventDefault();
     updateSiteConfig(siteDraft);
-    notify(isEn ? 'Website settings saved.' : 'Pengaturan website berhasil disimpan.');
+    notify(
+      isEn
+        ? 'Website settings saved & synced to Google Sheets.'
+        : 'Pengaturan website disimpan & dikirim ke Google Sheets.',
+    );
   };
 
   const handleSyncSettings = async () => {
@@ -226,7 +238,11 @@ export function AdminDashboard() {
     });
     setEditingProductId(null);
     setProductDraft(null);
-    notify(isEn ? 'Product updated on storefront.' : 'Produk berhasil diperbarui di website.');
+    notify(
+      isEn
+        ? 'Product updated & synced to Google Sheets.'
+        : 'Produk diperbarui & dikirim ke Google Sheets.',
+    );
   };
 
   const handleAddSampleProduct = () => {
@@ -380,9 +396,13 @@ export function AdminDashboard() {
             <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
               adminabuayyub ·{' '}
               {appsScriptConfig.webAppUrl
-                ? isEn
-                  ? 'Apps Script Connected'
-                  : 'Apps Script Terpasang'
+                ? lastSheetSyncAt
+                  ? isEn
+                    ? `Live Sheet Sync · ${new Date(lastSheetSyncAt).toLocaleTimeString('id-ID')}`
+                    : `Live Google Sheets · ${new Date(lastSheetSyncAt).toLocaleTimeString('id-ID')}`
+                  : isEn
+                    ? 'Google Sheets Connected'
+                    : 'Google Sheets Terhubung'
                 : isEn
                   ? 'Local Mode (Setup Apps Script)'
                   : 'Mode Lokal (Atur Apps Script)'}
@@ -391,6 +411,16 @@ export function AdminDashboard() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={isSyncingSheet}
+            onClick={handleManualSync}
+            title={isEn ? 'Sync latest data from Google Sheets' : 'Tarik data terbaru dari Google Sheets'}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{isEn ? 'Sync Sheet' : 'Sync Sheet'}</span>
+          </button>
           <button
             type="button"
             onClick={closeAdminDashboard}
@@ -579,16 +609,27 @@ export function AdminDashboard() {
                         : 'Pesanan yang dikirim melalui formulir pemesanan di website.'}
                     </p>
                   </div>
-                  {orders.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleExportOrdersCsv}
-                      className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#102A56] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      disabled={isSyncingSheet}
+                      onClick={handleManualSync}
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
                     >
-                      <Download className="h-4 w-4" />
-                      <span>Export CSV</span>
+                      <RefreshCw className={`h-3.5 w-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
+                      <span>{isEn ? 'Refresh from Sheet' : 'Segarkan dari Sheet'}</span>
                     </button>
-                  )}
+                    {orders.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleExportOrdersCsv}
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#102A56] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      >
+                        <Download className="h-4 w-4" />
+                        <span>Export CSV</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {orders.length === 0 ? (
@@ -692,16 +733,27 @@ export function AdminDashboard() {
                         : 'Data calon agen yang masuk melalui formulir Daftar Agen.'}
                     </p>
                   </div>
-                  {agents.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleExportAgentsCsv}
-                      className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#102A56] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      disabled={isSyncingSheet}
+                      onClick={handleManualSync}
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
                     >
-                      <Download className="h-4 w-4" />
-                      <span>Export CSV</span>
+                      <RefreshCw className={`h-3.5 w-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
+                      <span>{isEn ? 'Refresh from Sheet' : 'Segarkan dari Sheet'}</span>
                     </button>
-                  )}
+                    {agents.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleExportAgentsCsv}
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#102A56] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      >
+                        <Download className="h-4 w-4" />
+                        <span>Export CSV</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {agents.length === 0 ? (

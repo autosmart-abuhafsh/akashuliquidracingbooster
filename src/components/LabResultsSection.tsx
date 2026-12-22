@@ -2,6 +2,7 @@ import { ArrowDownRight, ArrowUpRight, FileText } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { DIESEL_LAB_RESULTS, LAB_INSTITUTIONS } from '../data/products';
 import { buildWhatsAppUrl } from '../utils/akashu';
+import { Reveal } from './Reveal';
 import { WhatsAppIcon } from './WhatsAppIcon';
 
 export function LabResultsSection() {
@@ -15,12 +16,12 @@ export function LabResultsSection() {
   return (
     <section
       id="pengujian"
-      className="scroll-mt-20 bg-[#102A56] py-16 text-white lg:py-24 dark:bg-[#060E1F]"
+      className="scroll-mt-20 overflow-x-clip bg-[#102A56] py-16 text-white lg:py-24 dark:bg-[#060E1F]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
           {/* Left: Lab References */}
-          <div className="min-w-0 lg:col-span-5">
+          <Reveal variant="left" className="min-w-0 lg:col-span-5">
             <p className="text-sm font-semibold text-[#F87171]">
               {t.lab.eyebrow}
             </p>
@@ -65,10 +66,10 @@ export function LabResultsSection() {
                 </a>
               </div>
             </div>
-          </div>
+          </Reveal>
 
           {/* Right: AKASHU Diesel Bio Solar Test Data */}
-          <div className="min-w-0 rounded-2xl border border-white/15 bg-[#0B1D3D] p-6 sm:p-8 lg:col-span-7">
+          <Reveal variant="right" delay={140} className="min-w-0 rounded-2xl border border-white/15 bg-[#0B1D3D] p-6 sm:p-8 lg:col-span-7">
             <p className="text-xs font-semibold text-sky-300">
               {t.lab.chartKicker}
             </p>
@@ -125,7 +126,7 @@ export function LabResultsSection() {
             <p className="mt-8 border-t border-white/10 pt-4 text-xs leading-relaxed text-slate-300">
               {t.lab.chartNote}
             </p>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>

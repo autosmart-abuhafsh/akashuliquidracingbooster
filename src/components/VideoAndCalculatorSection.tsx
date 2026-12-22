@@ -7,6 +7,7 @@ import {
   type CalculatorFuelMode,
 } from '../utils/akashu';
 import { resolveAssetPath } from '../utils/assets';
+import { Reveal } from './Reveal';
 
 interface VideoAndCalculatorSectionProps {
   products: ProductItem[];
@@ -45,10 +46,10 @@ export function VideoAndCalculatorSection({
   return (
     <section
       id="video"
-      className="scroll-mt-20 border-t border-slate-200 bg-white py-16 lg:py-24 dark:border-slate-800 dark:bg-[#091224]"
+      className="scroll-mt-20 overflow-x-clip border-t border-slate-200 bg-white py-16 lg:py-24 dark:border-slate-800 dark:bg-[#091224]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
+        <Reveal variant="up" className="max-w-2xl">
           <p className="text-sm font-semibold text-[#1769AA] dark:text-sky-400">
             {t.video.eyebrow}
           </p>
@@ -58,11 +59,11 @@ export function VideoAndCalculatorSection({
           <p className="mt-3 text-base text-slate-600 dark:text-slate-300">
             {t.video.subtitle}
           </p>
-        </div>
+        </Reveal>
 
         <div className="mt-10 grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
           {/* YouTube Shorts Player */}
-          <div className="flex min-w-0 flex-col items-center lg:col-span-5">
+          <Reveal variant="scale" delay={80} className="flex min-w-0 flex-col items-center lg:col-span-5">
             <div className="relative aspect-[9/16] w-full max-w-[330px] overflow-hidden rounded-2xl border border-slate-200 bg-[#0B1D3D] shadow-sm dark:border-slate-700">
               {embedActive ? (
                 <iframe
@@ -108,10 +109,10 @@ export function VideoAndCalculatorSection({
               <span>{t.video.openYt}</span>
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </a>
-          </div>
+          </Reveal>
 
           {/* Right: 3-Step Guide + Interactive Dosage Calculator */}
-          <div className="min-w-0 space-y-8 lg:col-span-7">
+          <Reveal variant="right" delay={140} className="min-w-0 space-y-8 lg:col-span-7">
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="rounded-xl border border-slate-200 bg-[#F3F5F8] p-5 dark:border-slate-700/80 dark:bg-[#0F1E3A]">
                 <p className="font-display text-sm font-extrabold text-[#D9272E] dark:text-[#F87171]">
@@ -241,7 +242,7 @@ export function VideoAndCalculatorSection({
                 </div>
               )}
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>

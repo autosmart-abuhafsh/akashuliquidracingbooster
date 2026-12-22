@@ -2,6 +2,7 @@ import { Lock } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { buildWhatsAppUrl } from '../utils/akashu';
 import { resolveAssetPath } from '../utils/assets';
+import { Reveal } from './Reveal';
 import { WhatsAppIcon } from './WhatsAppIcon';
 
 export function Footer() {
@@ -27,6 +28,7 @@ export function Footer() {
       className="bg-[#0B1D3D] pb-20 pt-14 text-slate-200 sm:pb-14 dark:bg-[#050A14]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Reveal variant="up">
         <div className="grid gap-10 border-b border-white/15 pb-10 lg:grid-cols-12">
           {/* Brand Column */}
           <div className="min-w-0 lg:col-span-5">
@@ -120,6 +122,7 @@ export function Footer() {
             <p className="tabular-nums">{siteConfig.lemigasCode}</p>
           </div>
         </div>
+        </Reveal>
       </div>
     </footer>
   );

@@ -13,7 +13,11 @@ import {
   validateOrderForm,
 } from './akashu';
 import {
+  DEFAULT_APPS_SCRIPT_WEB_APP_URL,
   isValidAppsScriptUrl,
+  mergeRecordsById,
+  parseSheetAgentRows,
+  parseSheetOrderRows,
   sanitizeSheetCell,
   SETUP_GS_CODE,
   CODE_GS_CODE,
@@ -165,6 +169,66 @@ test('Apps Script URL validator, cell sanitizer, and templates work correctly', 
   assert.ok(SETUP_GS_CODE.includes('setupAkashuDatabase'));
   assert.ok(CODE_GS_CODE.includes('doPost'));
   assert.ok(CODE_GS_CODE.includes('doGet'));
+  assert.equal(isValidAppsScriptUrl(DEFAULT_APPS_SCRIPT_WEB_APP_URL), true);
+  assert.ok(CODE_GS_CODE.includes('update_order_status'));
+  assert.ok(CODE_GS_CODE.includes('update_agent_status'));
+});
+
+test('Sheet row parsers and cross-device merge preserve remote truth and unsynced local drafts', () => {
+  const orders = parseSheetOrderRows([
+    [
+      'AK-261222-ABCD',
+      '2026-12-22T10:00:00.000Z',
+      'octane-100ml',
+      'AKASHU Octane 100 ml',
+      150000,
+      2,
+      300000,
+      '',
+      'Ahmad',
+      '081234567890',
+      'Bandung',
+      'Jl. Merdeka 1',
+      'Transfer Bank',
+      '',
+      'Diproses',
+      'akashu-web',
+    ],
+  ]);
+  assert.equal(orders.length, 1);
+  assert.equal(orders[0].status, 'Diproses');
+  assert.equal(orders[0].subtotal, 300000);
+  assert.equal(orders[0].sheetSyncStatus, 'synced');
+
+  const agents = parseSheetAgentRows([
+    [
+      'AG-261222-WXYZ',
+      '2026-12-22T09:00:00.000Z',
+      'Siti',
+      '081298765432',
+      'Surabaya',
+      'Jawa Timur',
+      'Bengkel',
+      'Siap',
+      'Dihubungi',
+    ],
+  ]);
+  assert.equal(agents.length, 1);
+  assert.equal(agents[0].status, 'Dihubungi');
+
+  const merged = mergeRecordsById(orders, [
+    { ...orders[0], id: 'AK-OLD-SYNCED', sheetSyncStatus: 'synced' },
+    {
+      ...orders[0],
+      id: 'AK-NEW-LOCAL',
+      createdAt: '2026-12-22T11:00:00.000Z',
+      sheetSyncStatus: 'queued',
+    },
+  ]);
+  assert.deepEqual(
+    merged.map((m) => m.id),
+    ['AK-NEW-LOCAL', 'AK-261222-ABCD'],
+  );
 });
 
 test('Admin credentials, MFA security password, and 6-digit PIN verify properly', async () => {

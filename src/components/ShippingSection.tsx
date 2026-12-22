@@ -1,5 +1,6 @@
 import { Clock, Package, Truck } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+import { Reveal } from './Reveal';
 
 export function ShippingSection() {
   const { t } = useAppContext();
@@ -7,10 +8,10 @@ export function ShippingSection() {
   return (
     <section
       id="pengiriman"
-      className="scroll-mt-20 border-t border-slate-200 bg-[#F3F5F8] py-16 lg:py-20 dark:border-slate-800 dark:bg-[#0D1A33]"
+      className="scroll-mt-20 overflow-x-clip border-t border-slate-200 bg-[#F3F5F8] py-16 lg:py-20 dark:border-slate-800 dark:bg-[#0D1A33]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
+        <Reveal variant="up" className="max-w-2xl">
           <p className="text-sm font-semibold text-[#1769AA] dark:text-sky-400">
             {t.shipping.eyebrow}
           </p>
@@ -20,11 +21,12 @@ export function ShippingSection() {
           <p className="mt-3 text-base text-slate-600 dark:text-slate-300">
             {t.shipping.subtitle}
           </p>
-        </div>
+        </Reveal>
 
         <div className="mt-10 grid gap-6 lg:grid-cols-2">
           {/* Octane Booster 100 ml */}
-          <article className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-700/80 dark:bg-[#0F1E3A]">
+          <Reveal variant="left" delay={80} className="h-full">
+          <article className="h-full rounded-2xl border border-slate-200 bg-white p-6 transition-shadow duration-300 hover:shadow-md sm:p-8 dark:border-slate-700/80 dark:bg-[#0F1E3A]">
             <p className="text-xs font-bold text-[#D9272E] dark:text-[#F87171]">
               AKASHU Octane Booster 100 ml (Bensin)
             </p>
@@ -70,9 +72,11 @@ export function ShippingSection() {
               </li>
             </ul>
           </article>
+          </Reveal>
 
           {/* Cetane Diesel 100 ml */}
-          <article className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-700/80 dark:bg-[#0F1E3A]">
+          <Reveal variant="right" delay={160} className="h-full">
+          <article className="h-full rounded-2xl border border-slate-200 bg-white p-6 transition-shadow duration-300 hover:shadow-md sm:p-8 dark:border-slate-700/80 dark:bg-[#0F1E3A]">
             <p className="text-xs font-bold text-[#1769AA] dark:text-sky-400">
               AKASHU Cetane Diesel 100 ml (Bio Solar)
             </p>
@@ -124,6 +128,7 @@ export function ShippingSection() {
               </li>
             </ul>
           </article>
+          </Reveal>
         </div>
       </div>
     </section>

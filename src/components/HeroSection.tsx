@@ -4,6 +4,7 @@ import { useAppContext } from '../context/AppContext';
 import type { ProductItem } from '../data/products';
 import { buildWhatsAppUrl, formatRupiah } from '../utils/akashu';
 import { resolveAssetPath } from '../utils/assets';
+import { Reveal } from './Reveal';
 import { WhatsAppIcon } from './WhatsAppIcon';
 
 interface HeroSectionProps {
@@ -50,24 +51,24 @@ export function HeroSection({ products, onSelectProduct }: HeroSectionProps) {
       <div className="relative mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 sm:pt-10 lg:px-8 lg:pb-14 lg:pt-10">
         <div className="grid items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left column */}
-          <div className="animate-hero-in flex min-w-0 flex-col justify-center lg:col-span-6">
-            <p className="break-words text-sm font-semibold text-[#D9272E] dark:text-[#F87171]">
+          <div className="flex min-w-0 flex-col justify-center lg:col-span-6">
+            <p className="animate-hero-stagger-1 break-words text-sm font-semibold text-[#D9272E] dark:text-[#F87171]">
               {t.hero.eyebrowPrefix} · {siteConfig.lemigasCode}
             </p>
 
-            <h1 className="mt-2.5 text-[2.15rem] font-extrabold leading-[1.06] tracking-tight text-[#102A56] sm:text-5xl lg:text-[3.5rem] dark:text-white">
+            <h1 className="animate-hero-stagger-2 mt-2.5 text-[2.15rem] font-extrabold leading-[1.06] tracking-tight text-[#102A56] sm:text-5xl lg:text-[3.5rem] dark:text-white">
               {siteConfig.brandName} Liquid Racing Booster
             </h1>
 
-            <p className="mt-2.5 font-display text-lg font-bold text-[#1769AA] sm:text-xl dark:text-sky-400">
+            <p className="animate-hero-stagger-2 mt-2.5 font-display text-lg font-bold text-[#1769AA] sm:text-xl dark:text-sky-400">
               {siteConfig.tagline}
             </p>
 
-            <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
+            <p className="animate-hero-stagger-3 mt-3.5 max-w-xl text-[15px] leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
               {t.hero.description}
             </p>
 
-            <ul className="mt-5 grid gap-2 sm:grid-cols-2">
+            <ul className="animate-hero-stagger-3 mt-5 grid gap-2 sm:grid-cols-2">
               {t.hero.benefits.map((benefit) => (
                 <li
                   key={benefit}
@@ -82,11 +83,11 @@ export function HeroSection({ products, onSelectProduct }: HeroSectionProps) {
               ))}
             </ul>
 
-            <p className="mt-4 text-sm font-semibold text-[#102A56] dark:text-white">
+            <p className="animate-hero-stagger-4 mt-4 text-sm font-semibold text-[#102A56] dark:text-white">
               {t.hero.highlightLine}
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <div className="animate-hero-stagger-5 mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
               <a
                 href={consultUrl}
                 target="_blank"
@@ -116,7 +117,7 @@ export function HeroSection({ products, onSelectProduct }: HeroSectionProps) {
 
           {/* Right column: Interactive Real Bottle Stage */}
           {activeProduct && (
-            <div className="flex min-w-0 flex-col justify-between lg:col-span-6">
+            <div className="animate-hero-stagger-3 flex min-w-0 flex-col justify-between lg:col-span-6">
               <div className="relative flex w-full max-w-full flex-1 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-[#F3F5F8] p-4 sm:p-6 lg:bg-white/95 dark:border-slate-700/80 dark:bg-[#0F1E3A] dark:lg:bg-[#0F1E3A]/95">
                 {/* Top subtle header */}
                 <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5 sm:gap-4 dark:border-slate-700">
@@ -168,7 +169,7 @@ export function HeroSection({ products, onSelectProduct }: HeroSectionProps) {
                       key={activeProduct.id}
                       src={resolveAssetPath(activeProduct.images[0].src)}
                       alt={activeProduct.images[0].alt}
-                      className="relative z-10 h-56 w-auto object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105 sm:h-72"
+                      className="animate-float-subtle relative z-10 h-56 w-auto object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105 sm:h-72"
                       referrerPolicy="no-referrer"
                     />
                   </button>
@@ -233,7 +234,8 @@ export function HeroSection({ products, onSelectProduct }: HeroSectionProps) {
         </div>
 
         {/* Full-width verified anchor strip */}
-        <div className="mt-8 grid gap-5 border-t border-slate-200 pt-6 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800">
+        <Reveal variant="up" delay={120}>
+          <div className="mt-8 grid gap-5 border-t border-slate-200 pt-6 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800">
           <div className="flex items-start gap-3">
             <ShieldCheck
               className="mt-0.5 h-5 w-5 shrink-0 text-[#1769AA] dark:text-sky-400"
@@ -272,7 +274,8 @@ export function HeroSection({ products, onSelectProduct }: HeroSectionProps) {
               {siteConfig.ownerName} · {siteConfig.whatsappDisplay}
             </p>
           </div>
-        </div>
+          </div>
+        </Reveal>
       </div>
     </section>
   );

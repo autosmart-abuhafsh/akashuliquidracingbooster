@@ -10,6 +10,7 @@ import {
   formatRupiah,
 } from '../utils/akashu';
 import { resolveAssetPath } from '../utils/assets';
+import { Reveal } from './Reveal';
 import { WhatsAppIcon } from './WhatsAppIcon';
 
 interface ProductSliderSectionProps {
@@ -145,6 +146,7 @@ export function ProductSliderSection({
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Heading row */}
+        <Reveal variant="up">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <p className="text-sm font-semibold text-[#D9272E] dark:text-[#F87171]">
@@ -218,8 +220,10 @@ export function ProductSliderSection({
             </div>
           </div>
         </div>
+        </Reveal>
 
         {/* Horizontal Swipeable Slider Track */}
+        <Reveal variant="up" delay={120}>
         <div
           ref={trackRef}
           data-testid="product-slider-track"
@@ -388,6 +392,7 @@ export function ProductSliderSection({
             {t.slider.showingOf} {filteredProducts.length} · *{t.slider.disclaimerShort}
           </p>
         </div>
+        </Reveal>
       </div>
     </section>
   );

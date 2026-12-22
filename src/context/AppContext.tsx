@@ -4,8 +4,11 @@ import { PRODUCTS, type ProductItem } from '../data/products';
 import { TRANSLATIONS, type Language, type Translations } from '../i18n/translations';
 import {
   DEFAULT_APPS_SCRIPT_CONFIG,
+  DEFAULT_APPS_SCRIPT_WEB_APP_URL,
+  fetchFromAppsScript,
   generateAgentId,
   generateOrderId,
+  mergeRecordsById,
   postToAppsScript,
   type AgentRecord,
   type AppsScriptConfig,
@@ -93,6 +96,11 @@ interface AppContextValue {
   deleteAgent: (id: string) => void;
   appsScriptConfig: AppsScriptConfig;
   updateAppsScriptConfig: (patch: Partial<AppsScriptConfig>) => void;
+  syncFromSheet: () => Promise<{ ok: boolean; message: string }>;
+  isSyncingSheet: boolean;
+  lastSheetSyncAt: string | null;
+  lastSheetSyncStatus: 'idle' | 'ok' | 'error';
+  lastSheetSyncMessage: string;
   credHashes: AdminCredentialHashes;
   updateCredHashes: (next: AdminCredentialHashes) => void;
   resetCredHashes: () => void;
@@ -146,15 +154,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     readJsonStorage<AgentRecord[]>(STORAGE_KEYS.agents, []),
   );
 
-  const [appsScriptConfig, setAppsScriptConfig] = useState<AppsScriptConfig>(() => ({
-    ...DEFAULT_APPS_SCRIPT_CONFIG,
-    ...readJsonStorage<Partial<AppsScriptConfig>>(STORAGE_KEYS.appsScript, {}),
-  }));
+  const [appsScriptConfig, setAppsScriptConfig] = useState<AppsScriptConfig>(() => {
+    const saved = readJsonStorage<Partial<AppsScriptConfig>>(STORAGE_KEYS.appsScript, {});
+    const resolvedUrl =
+      typeof saved.webAppUrl === 'string' && saved.webAppUrl.trim()
+        ? saved.webAppUrl.trim()
+        : DEFAULT_APPS_SCRIPT_WEB_APP_URL;
+    return {
+      ...DEFAULT_APPS_SCRIPT_CONFIG,
+      ...saved,
+      webAppUrl: resolvedUrl,
+    };
+  });
 
   const [credHashes, setCredHashes] = useState<AdminCredentialHashes>(() => ({
     ...DEFAULT_CREDENTIAL_HASHES,
     ...readJsonStorage<Partial<AdminCredentialHashes>>(STORAGE_KEYS.credHashes, {}),
   }));
+
+  const [isSyncingSheet, setIsSyncingSheet] = useState(false);
+  const [lastSheetSyncAt, setLastSheetSyncAt] = useState<string | null>(null);
+  const [lastSheetSyncStatus, setLastSheetSyncStatus] = useState<'idle' | 'ok' | 'error'>('idle');
+  const [lastSheetSyncMessage, setLastSheetSyncMessage] = useState('');
 
   // Keep admin authentication strictly in React memory (never persisted to localStorage)
   const [isAdminAuthenticated, setAdminAuthenticated] = useState(false);
@@ -192,13 +213,119 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLangState(next);
   }, []);
 
-  const updateSiteConfig = useCallback((patch: Partial<SiteConfig>) => {
-    setSiteConfig((prev) => {
-      const next = { ...prev, ...patch };
-      writeJsonStorage(STORAGE_KEYS.siteConfig, next);
-      return next;
-    });
-  }, []);
+  const syncFromSheet = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
+    const url = appsScriptConfig.webAppUrl.trim();
+    if (!url) {
+      return { ok: false, message: 'URL Google Apps Script belum diatur.' };
+    }
+    setIsSyncingSheet(true);
+    try {
+      const res = await fetchFromAppsScript(url);
+      if (res.ok) {
+        setOrders((prev) => {
+          const merged = mergeRecordsById(res.orders, prev);
+          writeJsonStorage(STORAGE_KEYS.orders, merged);
+          return merged;
+        });
+        setAgents((prev) => {
+          const merged = mergeRecordsById(res.agents, prev);
+          writeJsonStorage(STORAGE_KEYS.agents, merged);
+          return merged;
+        });
+        if (res.settingsPatch) {
+          const allowedKeys: (keyof SiteConfig)[] = [
+            'brandName',
+            'tagline',
+            'brandAcronym',
+            'ownerName',
+            'ownerRole',
+            'whatsappDisplay',
+            'whatsappNumber',
+            'lemigasCode',
+            'youtubeShortsUrl',
+            'youtubeEmbedUrl',
+            'disclaimer',
+          ];
+          const filtered: Partial<SiteConfig> = {};
+          for (const key of allowedKeys) {
+            const val = res.settingsPatch[key];
+            if (typeof val === 'string' && val.trim()) {
+              filtered[key] = val.trim();
+            }
+          }
+          if (Object.keys(filtered).length > 0) {
+            setSiteConfig((prev) => {
+              const next = { ...prev, ...filtered };
+              writeJsonStorage(STORAGE_KEYS.siteConfig, next);
+              return next;
+            });
+          }
+        }
+        setLastSheetSyncAt(res.fetchedAt);
+        setLastSheetSyncStatus('ok');
+        setLastSheetSyncMessage(res.message);
+        if (res.spreadsheetName && res.spreadsheetName !== appsScriptConfig.spreadsheetName) {
+          setAppsScriptConfig((prev) => {
+            const next = { ...prev, spreadsheetName: res.spreadsheetName! };
+            writeJsonStorage(STORAGE_KEYS.appsScript, next);
+            return next;
+          });
+        }
+        return { ok: true, message: res.message };
+      }
+      setLastSheetSyncStatus('error');
+      setLastSheetSyncMessage(res.message);
+      return { ok: false, message: res.message };
+    } finally {
+      setIsSyncingSheet(false);
+    }
+  }, [appsScriptConfig.spreadsheetName, appsScriptConfig.webAppUrl]);
+
+  // Initial sync on load so every device (HP, laptop, PC) pulls live Google Sheet data
+  useEffect(() => {
+    void syncFromSheet();
+  }, [syncFromSheet]);
+
+  // Refresh when tab regains focus
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void syncFromSheet();
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [syncFromSheet]);
+
+  // Live polling every 15s while Admin Dashboard is open
+  useEffect(() => {
+    if (!adminDashboardOpen || !isAdminAuthenticated) return;
+    void syncFromSheet();
+    const timer = window.setInterval(() => {
+      void syncFromSheet();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [adminDashboardOpen, isAdminAuthenticated, syncFromSheet]);
+
+  const updateSiteConfig = useCallback(
+    (patch: Partial<SiteConfig>) => {
+      setSiteConfig((prev) => {
+        const next = { ...prev, ...patch };
+        writeJsonStorage(STORAGE_KEYS.siteConfig, next);
+        if (appsScriptConfig.webAppUrl) {
+          void postToAppsScript(appsScriptConfig.webAppUrl, 'sync_settings', {
+            settings: next,
+          });
+        }
+        return next;
+      });
+    },
+    [appsScriptConfig.webAppUrl],
+  );
 
   const resetSiteConfig = useCallback(() => {
     setSiteConfig(SITE_CONFIG);
@@ -207,31 +334,60 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore
     }
-  }, []);
+    if (appsScriptConfig.webAppUrl) {
+      void postToAppsScript(appsScriptConfig.webAppUrl, 'sync_settings', {
+        settings: SITE_CONFIG,
+      });
+    }
+  }, [appsScriptConfig.webAppUrl]);
 
-  const updateProduct = useCallback((id: string, patch: Partial<ProductItem>) => {
-    setProducts((prev) => {
-      const next = prev.map((item) => (item.id === id ? { ...item, ...patch } : item));
-      writeJsonStorage(STORAGE_KEYS.products, next);
-      return next;
-    });
-  }, []);
+  const updateProduct = useCallback(
+    (id: string, patch: Partial<ProductItem>) => {
+      setProducts((prev) => {
+        const next = prev.map((item) => (item.id === id ? { ...item, ...patch } : item));
+        writeJsonStorage(STORAGE_KEYS.products, next);
+        if (appsScriptConfig.webAppUrl) {
+          void postToAppsScript(appsScriptConfig.webAppUrl, 'sync_products', {
+            products: next,
+          });
+        }
+        return next;
+      });
+    },
+    [appsScriptConfig.webAppUrl],
+  );
 
-  const addProduct = useCallback((product: ProductItem) => {
-    setProducts((prev) => {
-      const next = [...prev, product];
-      writeJsonStorage(STORAGE_KEYS.products, next);
-      return next;
-    });
-  }, []);
+  const addProduct = useCallback(
+    (product: ProductItem) => {
+      setProducts((prev) => {
+        const next = [...prev, product];
+        writeJsonStorage(STORAGE_KEYS.products, next);
+        if (appsScriptConfig.webAppUrl) {
+          void postToAppsScript(appsScriptConfig.webAppUrl, 'sync_products', {
+            products: next,
+          });
+        }
+        return next;
+      });
+    },
+    [appsScriptConfig.webAppUrl],
+  );
 
-  const deleteProduct = useCallback((id: string) => {
-    setProducts((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      writeJsonStorage(STORAGE_KEYS.products, next);
-      return next;
-    });
-  }, []);
+  const deleteProduct = useCallback(
+    (id: string) => {
+      setProducts((prev) => {
+        const next = prev.filter((item) => item.id !== id);
+        writeJsonStorage(STORAGE_KEYS.products, next);
+        if (appsScriptConfig.webAppUrl) {
+          void postToAppsScript(appsScriptConfig.webAppUrl, 'sync_products', {
+            products: next,
+          });
+        }
+        return next;
+      });
+    },
+    [appsScriptConfig.webAppUrl],
+  );
 
   const resetProducts = useCallback(() => {
     setProducts(PRODUCTS);
@@ -240,7 +396,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore
     }
-  }, []);
+    if (appsScriptConfig.webAppUrl) {
+      void postToAppsScript(appsScriptConfig.webAppUrl, 'sync_products', {
+        products: PRODUCTS,
+      });
+    }
+  }, [appsScriptConfig.webAppUrl]);
 
   const updateAppsScriptConfig = useCallback((patch: Partial<AppsScriptConfig>) => {
     setAppsScriptConfig((prev) => {
@@ -313,21 +474,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [appsScriptConfig.autoSyncOnOrder, appsScriptConfig.webAppUrl],
   );
 
-  const updateOrderStatus = useCallback((id: string, status: OrderRecord['status']) => {
-    setOrders((prev) => {
-      const next = prev.map((o) => (o.id === id ? { ...o, status } : o));
-      writeJsonStorage(STORAGE_KEYS.orders, next);
-      return next;
-    });
-  }, []);
+  const updateOrderStatus = useCallback(
+    (id: string, status: OrderRecord['status']) => {
+      setOrders((prev) => {
+        const next = prev.map((o) => (o.id === id ? { ...o, status } : o));
+        writeJsonStorage(STORAGE_KEYS.orders, next);
+        return next;
+      });
+      if (appsScriptConfig.webAppUrl) {
+        void postToAppsScript(appsScriptConfig.webAppUrl, 'update_order_status', {
+          id,
+          status,
+        });
+      }
+    },
+    [appsScriptConfig.webAppUrl],
+  );
 
-  const deleteOrder = useCallback((id: string) => {
-    setOrders((prev) => {
-      const next = prev.filter((o) => o.id !== id);
-      writeJsonStorage(STORAGE_KEYS.orders, next);
-      return next;
-    });
-  }, []);
+  const deleteOrder = useCallback(
+    (id: string) => {
+      setOrders((prev) => {
+        const next = prev.filter((o) => o.id !== id);
+        writeJsonStorage(STORAGE_KEYS.orders, next);
+        return next;
+      });
+      if (appsScriptConfig.webAppUrl) {
+        void postToAppsScript(appsScriptConfig.webAppUrl, 'delete_order', { id });
+      }
+    },
+    [appsScriptConfig.webAppUrl],
+  );
 
   const submitAgentRegistration = useCallback(
     async (input: CreateAgentInput): Promise<AgentRecord> => {
@@ -371,21 +547,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [appsScriptConfig.autoSyncOnAgent, appsScriptConfig.webAppUrl],
   );
 
-  const updateAgentStatus = useCallback((id: string, status: AgentRecord['status']) => {
-    setAgents((prev) => {
-      const next = prev.map((a) => (a.id === id ? { ...a, status } : a));
-      writeJsonStorage(STORAGE_KEYS.agents, next);
-      return next;
-    });
-  }, []);
+  const updateAgentStatus = useCallback(
+    (id: string, status: AgentRecord['status']) => {
+      setAgents((prev) => {
+        const next = prev.map((a) => (a.id === id ? { ...a, status } : a));
+        writeJsonStorage(STORAGE_KEYS.agents, next);
+        return next;
+      });
+      if (appsScriptConfig.webAppUrl) {
+        void postToAppsScript(appsScriptConfig.webAppUrl, 'update_agent_status', {
+          id,
+          status,
+        });
+      }
+    },
+    [appsScriptConfig.webAppUrl],
+  );
 
-  const deleteAgent = useCallback((id: string) => {
-    setAgents((prev) => {
-      const next = prev.filter((a) => a.id !== id);
-      writeJsonStorage(STORAGE_KEYS.agents, next);
-      return next;
-    });
-  }, []);
+  const deleteAgent = useCallback(
+    (id: string) => {
+      setAgents((prev) => {
+        const next = prev.filter((a) => a.id !== id);
+        writeJsonStorage(STORAGE_KEYS.agents, next);
+        return next;
+      });
+      if (appsScriptConfig.webAppUrl) {
+        void postToAppsScript(appsScriptConfig.webAppUrl, 'delete_agent', { id });
+      }
+    },
+    [appsScriptConfig.webAppUrl],
+  );
 
   const openAdminLogin = useCallback(() => {
     if (isAdminAuthenticated) {
@@ -426,6 +617,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         deleteAgent,
         appsScriptConfig,
         updateAppsScriptConfig,
+        syncFromSheet,
+        isSyncingSheet,
+        lastSheetSyncAt,
+        lastSheetSyncStatus,
+        lastSheetSyncMessage,
         credHashes,
         updateCredHashes,
         resetCredHashes,

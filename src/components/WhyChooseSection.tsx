@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { ADVANTAGES } from '../data/products';
+import { Reveal } from './Reveal';
 
 const ICONS = [ShieldCheck, FlaskConical, Wrench, Fuel, Briefcase];
 
@@ -17,10 +18,10 @@ export function WhyChooseSection() {
   return (
     <section
       id="tentang"
-      className="scroll-mt-20 border-t border-slate-200 bg-[#F3F5F8] py-16 lg:py-24 dark:border-slate-800 dark:bg-[#0D1A33]"
+      className="scroll-mt-20 overflow-x-clip border-t border-slate-200 bg-[#F3F5F8] py-16 lg:py-24 dark:border-slate-800 dark:bg-[#0D1A33]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
+        <Reveal variant="up" className="max-w-2xl">
           <p className="text-sm font-semibold text-[#D9272E] dark:text-[#F87171]">
             {t.why.eyebrow}
           </p>
@@ -30,11 +31,12 @@ export function WhyChooseSection() {
           <p className="mt-3 text-base text-slate-600 dark:text-slate-300">
             {t.why.subtitle}
           </p>
-        </div>
+        </Reveal>
 
         {/* Asymmetric Top Row */}
         <div className="mt-10 grid gap-6 lg:grid-cols-12">
-          <article className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 lg:col-span-7 dark:border-slate-700/80 dark:bg-[#0F1E3A]">
+          <Reveal variant="left" delay={80} className="lg:col-span-7">
+          <article className="flex h-full min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 transition-shadow duration-300 hover:shadow-md sm:p-8 dark:border-slate-700/80 dark:bg-[#0F1E3A]">
             <div>
               <div className="flex items-center justify-between gap-4">
                 <span className="font-display text-sm font-extrabold text-[#D9272E] tabular-nums dark:text-[#F87171]">
@@ -70,8 +72,10 @@ export function WhyChooseSection() {
               </p>
             )}
           </article>
+          </Reveal>
 
-          <article className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 lg:col-span-5 dark:border-slate-700/80 dark:bg-[#0F1E3A]">
+          <Reveal variant="right" delay={160} className="lg:col-span-5">
+          <article className="flex h-full min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 transition-shadow duration-300 hover:shadow-md sm:p-8 dark:border-slate-700/80 dark:bg-[#0F1E3A]">
             <div>
               <div className="flex items-center justify-between gap-4">
                 <span className="font-display text-sm font-extrabold text-[#D9272E] tabular-nums dark:text-[#F87171]">
@@ -117,6 +121,7 @@ export function WhyChooseSection() {
               </div>
             </div>
           </article>
+          </Reveal>
         </div>
 
         {/* Bottom Row */}
@@ -124,9 +129,9 @@ export function WhyChooseSection() {
           {rest.map((item, idx) => {
             const Icon = ICONS[idx + 2];
             return (
+              <Reveal key={item.number} variant="up" delay={idx * 90} className="h-full">
               <article
-                key={item.number}
-                className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 dark:border-slate-700/80 dark:bg-[#0F1E3A]"
+                className="flex h-full min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-6 transition-shadow duration-300 hover:shadow-md sm:p-7 dark:border-slate-700/80 dark:bg-[#0F1E3A]"
               >
                 <div className="flex items-center justify-between gap-4">
                   <span className="font-display text-sm font-extrabold text-[#D9272E] tabular-nums dark:text-[#F87171]">
@@ -152,6 +157,7 @@ export function WhyChooseSection() {
                   </a>
                 )}
               </article>
+              </Reveal>
             );
           })}
         </div>
