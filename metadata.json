@@ -1,0 +1,8 @@
+{
+  "name": "AKASHU Liquid Racing Booster",
+  "description": "Website resmi distributor AKASHU Liquid Racing Booster (Akashu Abu Ayyub). Katalog aditif bahan bakar bensin (Octane) dan solar (Cetane Diesel), cara pakai, hasil uji, dan pendaftaran agen.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

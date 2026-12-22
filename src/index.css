@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-akashu-red: #d9272e;
+  --color-akashu-red-dark: #b61c22;
+  --color-akashu-navy: #102a56;
+  --color-akashu-navy-deep: #0b1d3d;
+  --color-akashu-blue: #1769aa;
+  --color-akashu-surface: #f3f5f8;
+  --color-akashu-border: #e2e8f0;
+  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color: var(--color-akashu-navy);
+    background-color: #ffffff;
+  }
+
+  html.dark {
+    color: #f1f5f9;
+    background-color: #091224;
+    color-scheme: dark;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splashProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes splashPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 0.92;
+  }
+}
+
+.animate-hero-in {
+  animation: fadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-splash-progress {
+  transform-origin: left center;
+  animation: splashProgress 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-splash-logo {
+  animation: splashPulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-hero-in,
+  .animate-splash-logo {
+    animation: none;
+  }
+  .animate-splash-progress {
+    animation: none;
+    transform: scaleX(1);
+  }
+}
